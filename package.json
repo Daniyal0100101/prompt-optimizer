@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --ext .js,.jsx,.ts,.tsx --ignore-pattern .next --ignore-pattern next-env.d.ts",
+    "lint": "eslint .",
     "test": "node --test tests/gemini-route.test.cjs tests/css-pipeline.test.cjs"
   },
   "dependencies": {
@@ -17,7 +17,7 @@
     "clsx": "^2.1.1",
     "crypto-js": "^4.2.0",
     "lucide-react": "^0.544.0",
-    "next": "15.5.28",
+    "next": "15.5.31",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-hot-toast": "^2.6.0",
@@ -26,13 +26,14 @@
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.4.17",
-    "eslint": "^8.57.0",
-    "eslint-config-next": "15.5.28",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "15.5.31",
     "postcss": "8.5.31",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.3.3"
