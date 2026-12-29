@@ -160,6 +160,8 @@ export default function PromptOptimizer({
   const [isRefiningWithAnswers, setIsRefiningWithAnswers] = useState(false);
   // Removed inline rename/delete state in favor of reusable SessionCard component
 
+  const isBusy = isLoading || isClarifying || isRefiningWithAnswers;
+
   // --- Refs ---
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -463,8 +465,9 @@ export default function PromptOptimizer({
         (error as Error).message || "An unknown error occurred.";
       console.error("Optimization error:", errorMessage);
       toast.error(errorMessage);
-      // Revert to previous state on error
+      // Revert to previous state on error, and give the user their text back
       setMessages(messages);
+      if (!silent) setInput((current) => current || content);
     } finally {
       setIsLoading(false);
     }
@@ -472,7 +475,8 @@ export default function PromptOptimizer({
 
   const handleSend = (e: FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    // Enter bypasses the disabled button; overlapping requests overwrite replies
+    if (!input.trim() || isBusy) return;
     const hasAssistantReply = messages.some((m) => m.role === "assistant");
     handleOptimize(hasAssistantReply, input);
   };
@@ -483,7 +487,7 @@ export default function PromptOptimizer({
       toast.error("Please configure your API key in Settings.");
       return;
     }
-    if (isClarifying || isLoading) return; // prevent double-clicks while loading
+    if (isBusy) return; // prevent double-clicks while loading
 
     try {
       setIsClarifying(true);
@@ -1172,7 +1176,7 @@ export default function PromptOptimizer({
                         <div className="flex items-center gap-2 mt-3">
                           <button
                             disabled={
-                              isRefiningWithAnswers || qaQuestions.length === 0
+                              isBusy || qaQuestions.length === 0
                             }
                             onClick={() => handleRefineFromQA()}
                             className="px-3 py-1.5 text-xs font-medium text-white bg-gradient-to-r from-blue-600 to-indigo-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed hover:from-blue-700 hover:to-indigo-800 transition-colors"
@@ -1256,7 +1260,7 @@ export default function PromptOptimizer({
               />
               <button
                 type="submit"
-                disabled={isLoading || !input.trim() || !isApiKeyValid}
+                disabled={isBusy || !input.trim() || !isApiKeyValid}
                 className="h-[42px] self-end px-3 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-xl hover:from-blue-700 hover:to-indigo-800 
                          disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 transform hover:scale-105
                          flex items-center gap-2 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
