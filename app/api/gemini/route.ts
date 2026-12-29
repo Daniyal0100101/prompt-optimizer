@@ -58,10 +58,35 @@ function sanitizeSuggestions(suggestions?: string[]): string[] {
 }
 
 /**
+ * Returns the readable message from a provider error, which the SDK reports as
+ * a JSON string. Other messages are returned unchanged.
+ */
+function getProviderMessage(raw: string): string {
+  try {
+    const message = JSON.parse(raw)?.error?.message;
+    return typeof message === "string" ? message : raw;
+  } catch {
+    return raw;
+  }
+}
+
+/**
  * Maps low-level provider errors to user-friendly messages.
  */
 function getFriendlyErrorMessage(status: number, raw: string): string {
   const msg = raw?.toLowerCase() || "";
+
+  // Check key problems first: their provider messages also mention "token" and
+  // "GenerateContent", which the keyword checks below would misread.
+  if (
+    status === 401 ||
+    status === 403 ||
+    msg.includes("api_key_invalid") ||
+    msg.includes("api key not valid") ||
+    msg.includes("api key expired")
+  ) {
+    return "Google rejected this API key or its permissions. Please check your Gemini API key in Settings.";
+  }
 
   // Handle 404 model not found errors
   if (status === 404 || msg.includes("not found") || msg.includes("models/")) {
@@ -79,7 +104,7 @@ function getFriendlyErrorMessage(status: number, raw: string): string {
   ) {
     return "The model is currently busy. Please try again in a moment.";
   }
-  if (status === 429 || msg.includes("rate") || msg.includes("quota")) {
+  if (status === 429 || /\brate\b/.test(msg) || msg.includes("quota")) {
     return "You're sending requests too quickly or have hit a quota limit. Please wait and try again.";
   }
 
@@ -97,7 +122,7 @@ function getFriendlyErrorMessage(status: number, raw: string): string {
       return "This model isn't supported. Please choose another model in Settings.";
     }
     return (
-      raw ||
+      getProviderMessage(raw) ||
       "Your request couldn't be processed. Please check your input and try again."
     );
   }
