@@ -303,7 +303,9 @@ export default function PromptOptimizer({
           );
           const newEntry: Session = {
             id: sessionId,
-            title,
+            // Keep the saved title so that a rename is not overwritten
+            title:
+              existingIndex >= 0 ? prevSessions[existingIndex].title : title,
             updatedAt: Date.now(),
           };
 
