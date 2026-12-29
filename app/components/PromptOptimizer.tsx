@@ -767,6 +767,7 @@ export default function PromptOptimizer({
                           JSON.stringify(updatedSessions)
                         );
                         localStorage.removeItem(`chat:${id}`);
+                        clearCoachingState(id);
                       } catch (e) {
                         console.warn("Error deleting session:", e);
                       }

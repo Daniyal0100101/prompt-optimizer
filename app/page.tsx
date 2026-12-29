@@ -471,6 +471,7 @@ export default function Home() {
                       persistSessions(updatedSessions);
                       try {
                         localStorage.removeItem(`chat:${id}`);
+                        localStorage.removeItem(`coaching:${id}`);
                       } catch (error) {
                         console.error("Failed to remove session item", error);
                       }
