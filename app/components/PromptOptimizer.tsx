@@ -986,12 +986,10 @@ export default function PromptOptimizer({
                                   {...props}
                                 />
                               ),
-                              code: (
-                                props: ComponentProps<"code"> & {
-                                  inline?: boolean;
-                                }
-                              ) => {
-                                if (props.inline) {
+                              code: (props: ComponentProps<"code">) => {
+                                // react-markdown 9 has no `inline` prop; only
+                                // block code contains a line break.
+                                if (!String(props.children).includes("\n")) {
                                   return (
                                     <code
                                       className="px-1 py-0.5 rounded bg-slate-100 dark:bg-gray-700 text-[0.85em]"
