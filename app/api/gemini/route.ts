@@ -562,7 +562,11 @@ function tryParseStructuredJson(text: string): ApiResponseSuccess | null {
 function salvageSuccessResponse(text: string): ApiResponseSuccess | null {
   const stripped = stripCodeFences(text);
   const optimizedPrompt = decodeJsonStringFragment(
-    stripped.match(/"optimizedPrompt"\s*:\s*"((?:\\.|[\s\S])*?)"/)?.[1]
+    // The alternatives must not overlap, or unterminated strings backtrack
+    // exponentially. The lookahead rejects strings cut at an unescaped quote.
+    stripped.match(
+      /"optimizedPrompt"\s*:\s*"((?:\\[\s\S]|[^"\\])*)"(?=\s*(?:[,}]|$))/
+    )?.[1]
   )?.trim();
 
   if (!optimizedPrompt) return null;
@@ -671,6 +675,11 @@ function parseResponse(text: string | undefined): ApiResponseSuccess {
 
   const salvaged = salvageSuccessResponse(text);
   if (salvaged) return salvaged;
+
+  // A JSON fragment is not a usable prompt; the route reports it as incomplete.
+  if (/^\{\s*"optimizedPrompt"/.test(stripCodeFences(text))) {
+    return { optimizedPrompt: "", explanations: [] };
+  }
 
   return {
     optimizedPrompt: normalizeFallbackText(text),

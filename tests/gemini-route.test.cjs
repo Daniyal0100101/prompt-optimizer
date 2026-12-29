@@ -161,3 +161,34 @@ test("returns 502 for output truncated at the token limit", async () => {
   assert.equal(response.status, 502);
   assert.match(response.body.error, /incomplete response/i);
 });
+
+test("recovers a complete prompt from JSON with raw line breaks", async () => {
+  const response = await post(baseBody, {
+    text: '{"optimizedPrompt":"Line one\nSay \\"hi\\"","explanations":["Clearer."]}',
+    candidates: [{ finishReason: "STOP" }],
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.optimizedPrompt, 'Line one\nSay "hi"');
+});
+
+test("returns 502 quickly for structured output cut off mid-prompt", async (t) => {
+  const cutOff = {
+    "after an escaped quote": '{"optimizedPrompt":"Say \\"hi\\" to the cust',
+    // Took over 30 seconds when the recovery regex backtracked.
+    "after many escapes": `{"optimizedPrompt":"${"line\\n".repeat(32)}`,
+    "at an unescaped quote": '{"optimizedPrompt":"Say "hi" to them","explanations":[]}',
+  };
+  for (const [label, text] of Object.entries(cutOff)) {
+    await t.test(label, async () => {
+      const startedAt = Date.now();
+      const response = await post(baseBody, {
+        text,
+        candidates: [{ finishReason: "RECITATION" }],
+      });
+      assert.equal(response.status, 502);
+      assert.match(response.body.error, /incomplete response/i);
+      assert.ok(Date.now() - startedAt < 1000);
+    });
+  }
+});
