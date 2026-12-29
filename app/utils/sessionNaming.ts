@@ -11,8 +11,11 @@ export function generateSessionName(prompt: string): string {
   
   // Extract potential title candidates
   const titleCandidates = [
-    // Look for text in quotes
-    ...(cleanPrompt.match(/(?<="|'|`)([^"'`]+)(?="|'|`)/g) || []),
+    // Look for text in matching quotes, not text between two apostrophes
+    ...Array.from(
+      cleanPrompt.matchAll(/(?<!\w)(["'`])([^"'`]+)\1(?!\w)/g),
+      (match) => match[2]
+    ),
     // Look for text after common prefixes
     ...(cleanPrompt.match(/(?:title|name|prompt):\s*([^\n"]+)/i)?.slice(1) || []),
     // Take first sentence (up to 10 words)
