@@ -270,8 +270,8 @@ export default function ApiKeyInput({
           {!HAS_SECRET_KEY
             ? "This app needs NEXT_PUBLIC_SECRET_KEY configured before it can store your API key in the browser."
             : isSaved
-            ? "API key is saved in this browser for this app session and is only sent when you make a Gemini request."
-            : "Your key is encrypted in this browser for local storage and is only sent when you submit a Gemini request through this app."}{" "}
+            ? "API key is saved in this browser until you clear it and is only sent when you make a Gemini request."
+            : "Your key is stored in this browser until you clear it and is only sent when you submit a Gemini request through this app. Avoid saving it on a shared computer."}{" "}
           <a
             href="https://aistudio.google.com/app/apikey"
             target="_blank"
