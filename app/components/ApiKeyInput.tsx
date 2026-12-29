@@ -8,6 +8,7 @@ import {
   saveSelectedModel,
   ModelId,
 } from "../utils/modelConfig";
+import { isGeminiApiKeyFormat } from "../utils/apiKeyFormat";
 import { HAS_SECRET_KEY, SECRET_KEY } from "../utils/config";
 import { decryptSafe, encryptSafe, getIV } from "../utils/cryptoUtils";
 
@@ -83,17 +84,10 @@ export default function ApiKeyInput({
     if (onModelChange) onModelChange(savedModel);
   }, [onModelChange, onKeyVerified]);
 
-  const validateApiKey = (key: string): boolean => {
-    // Relaxed validation to accommodate potential key format changes by Google.
-    // Accepts keys starting with AIza and with a reasonable length.
-    const pattern = /^AIza[0-9A-Za-z\-_]{20,100}$/;
-    return pattern.test(key);
-  };
-
   const handleKeyChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const key = e.target.value;
+    const key = e.target.value.trim();
     setApiKey(key);
-    setIsValid(key ? validateApiKey(key) : null);
+    setIsValid(key ? isGeminiApiKeyFormat(key) : null);
   };
 
   const handleSaveKey = () => {
@@ -102,7 +96,7 @@ export default function ApiKeyInput({
       return;
     }
 
-    if (!validateApiKey(apiKey)) {
+    if (!isGeminiApiKeyFormat(apiKey)) {
       toast.error("Please enter a valid Gemini API key");
       return;
     }
@@ -235,7 +229,7 @@ export default function ApiKeyInput({
           type={isSaved ? "password" : "text"}
           value={apiKey}
           onChange={handleKeyChange}
-          placeholder="Enter your Gemini API key (AIzaSy...)"
+          placeholder="Enter your Gemini API key (AQ... or AIzaSy...)"
           className={`w-full p-3 pr-10 rounded-lg bg-white dark:bg-gray-900/30 border h-12 ${
             isValid === true
               ? "border-green-500/50 focus:ring-2 focus:ring-green-500/30"

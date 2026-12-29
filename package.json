@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --test tests/gemini-route.test.cjs tests/css-pipeline.test.cjs"
+    "test": "node --test tests/gemini-route.test.cjs tests/client-utils.test.cjs tests/css-pipeline.test.cjs"
   },
   "dependencies": {
     "@google/genai": "^1.19.0",
