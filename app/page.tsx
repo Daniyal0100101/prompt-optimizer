@@ -204,7 +204,8 @@ export default function Home() {
         }),
       });
 
-      const data = await res.json();
+      // Gateway errors and timeouts can return a non-JSON body
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || "Failed to optimize prompt.");
       }

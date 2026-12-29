@@ -441,7 +441,8 @@ export default function PromptOptimizer({
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
+      // Gateway errors and timeouts can return a non-JSON body
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(data.error || "Failed to process your request.");
@@ -514,7 +515,7 @@ export default function PromptOptimizer({
           previousOptimizedPrompt: latestOptimizedPrompt,
         }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok)
         throw new Error(data?.error || "Failed to get clarifying questions.");
       const qs: string[] = Array.isArray(data?.questions)
@@ -579,7 +580,7 @@ export default function PromptOptimizer({
           answers: pairs,
         }),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok)
         throw new Error(data?.error || "Failed to refine with answers.");
 
