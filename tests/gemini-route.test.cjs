@@ -215,3 +215,42 @@ test("explains provider errors instead of misreading or dumping them", async (t)
     });
   }
 });
+
+test("rejects malformed request bodies with 400", async (t) => {
+  const refine = { ...baseBody, task: "refine" };
+  const cases = {
+    "null body": null,
+    "non-string model": { ...baseBody, model: 5 },
+    "non-string prompt": { ...baseBody, prompt: { text: "hi" } },
+    "answers is not a list": { ...refine, answers: "abc" },
+    "answers has a null item": { ...refine, answers: [null] },
+  };
+  for (const [label, body] of Object.entries(cases)) {
+    await t.test(label, async () => {
+      const response = await post(body, validOptimization());
+      assert.equal(response.status, 400);
+      assert.equal(providerRequest, undefined);
+    });
+  }
+
+  await t.test("invalid JSON", async () => {
+    const response = await POST({ json: async () => JSON.parse("{") });
+    assert.equal(response.status, 400);
+  });
+});
+
+test("accepts question and answer pairs, including blank answers", async () => {
+  const response = await post(
+    {
+      apiKey: "test-only-key",
+      model: "gemini-3.8-flash",
+      task: "refine",
+      previousOptimizedPrompt: "Current prompt.",
+      answers: [{ question: "Who is it for?", answer: "" }],
+    },
+    validOptimization()
+  );
+
+  assert.equal(response.status, 200);
+  assert.match(providerRequest.contents, /Q: Who is it for\?/);
+});

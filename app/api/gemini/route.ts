@@ -724,7 +724,10 @@ export async function POST(
   NextResponse<ApiResponseSuccess | ApiResponseError | ApiResponseClarify>
 > {
   try {
-    const body: ApiRequestBody = await req.json();
+    const body: ApiRequestBody | null = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      throw new ApiError("The request body must be a JSON object.", 400);
+    }
     const {
       prompt,
       model = getDefaultModelId(),
@@ -736,6 +739,30 @@ export async function POST(
       previousOptimizedPrompt,
       answers,
     } = body;
+
+    const textFields = [
+      prompt,
+      model,
+      apiKey,
+      previousPrompt,
+      refinementInstruction,
+      selectedSuggestion,
+      previousOptimizedPrompt,
+    ];
+    if (textFields.some((value) => value != null && typeof value !== "string")) {
+      throw new ApiError("Request text fields must be strings.", 400);
+    }
+    if (
+      answers != null &&
+      (!Array.isArray(answers) ||
+        answers.some(
+          (item) =>
+            typeof item?.question !== "string" ||
+            typeof item?.answer !== "string"
+        ))
+    ) {
+      throw new ApiError("'answers' must be a list of question and answer pairs.", 400);
+    }
 
     // Basic required fields
     if (!model || !apiKey) {
