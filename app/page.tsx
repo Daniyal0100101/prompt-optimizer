@@ -205,7 +205,13 @@ export default function Home() {
       });
 
       // Gateway errors and timeouts can return a non-JSON body
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => {
+        // An unreadable success body is not a result, so do not treat it as one.
+        if (res.ok) {
+          throw new Error("The server returned an unreadable response.");
+        }
+        return {};
+      });
       if (!res.ok) {
         throw new Error(data?.error || "Failed to optimize prompt.");
       }

@@ -442,7 +442,13 @@ export default function PromptOptimizer({
       });
 
       // Gateway errors and timeouts can return a non-JSON body
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => {
+        // An unreadable success body is not a result, so do not treat it as one.
+        if (response.ok) {
+          throw new Error("The server returned an unreadable response.");
+        }
+        return {};
+      });
 
       if (!response.ok) {
         throw new Error(data.error || "Failed to process your request.");
@@ -515,7 +521,13 @@ export default function PromptOptimizer({
           previousOptimizedPrompt: latestOptimizedPrompt,
         }),
       });
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => {
+        // An unreadable success body is not a result, so do not treat it as one.
+        if (response.ok) {
+          throw new Error("The server returned an unreadable response.");
+        }
+        return {};
+      });
       if (!response.ok)
         throw new Error(data?.error || "Failed to get clarifying questions.");
       const qs: string[] = Array.isArray(data?.questions)
@@ -580,7 +592,13 @@ export default function PromptOptimizer({
           answers: pairs,
         }),
       });
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => {
+        // An unreadable success body is not a result, so do not treat it as one.
+        if (response.ok) {
+          throw new Error("The server returned an unreadable response.");
+        }
+        return {};
+      });
       if (!response.ok)
         throw new Error(data?.error || "Failed to refine with answers.");
 

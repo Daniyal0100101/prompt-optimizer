@@ -702,7 +702,12 @@ function parseResponse(text: string | undefined): ApiResponseSuccess {
   if (salvaged) return salvaged;
 
   // A JSON fragment is not a usable prompt; the route reports it as incomplete.
-  if (/^\{\s*"optimizedPrompt"/.test(stripCodeFences(text))) {
+  // Leading prose and a different first key still leave a fragment, not a prompt.
+  if (
+    /^[^{]*\{\s*"(?:optimizedPrompt|explanations|suggestions)"/.test(
+      stripCodeFences(text)
+    )
+  ) {
     return { optimizedPrompt: "", explanations: [] };
   }
 

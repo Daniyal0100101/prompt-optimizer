@@ -178,6 +178,11 @@ test("returns 502 quickly for structured output cut off mid-prompt", async (t) =
     // Took over 30 seconds when the recovery regex backtracked.
     "after many escapes": `{"optimizedPrompt":"${"line\\n".repeat(32)}`,
     "at an unescaped quote": '{"optimizedPrompt":"Say "hi" to them","explanations":[]}',
+    "with explanations first":
+      '{"explanations":["Clearer."],"optimizedPrompt":"Say \\"hi\\" to the cust',
+    "with only explanations": '{"explanations":["Clearer.","Tighter.',
+    "after prose":
+      'Here is the optimized prompt:\n{"optimizedPrompt":"Say hi to the cust',
   };
   for (const [label, text] of Object.entries(cutOff)) {
     await t.test(label, async () => {
