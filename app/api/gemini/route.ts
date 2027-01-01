@@ -58,10 +58,35 @@ function sanitizeSuggestions(suggestions?: string[]): string[] {
 }
 
 /**
+ * Returns the readable message from a provider error, which the SDK reports as
+ * a JSON string. Other messages are returned unchanged.
+ */
+function getProviderMessage(raw: string): string {
+  try {
+    const message = JSON.parse(raw)?.error?.message;
+    return typeof message === "string" ? message : raw;
+  } catch {
+    return raw;
+  }
+}
+
+/**
  * Maps low-level provider errors to user-friendly messages.
  */
 function getFriendlyErrorMessage(status: number, raw: string): string {
   const msg = raw?.toLowerCase() || "";
+
+  // Check key problems first: their provider messages also mention "token" and
+  // "GenerateContent", which the keyword checks below would misread.
+  if (
+    status === 401 ||
+    status === 403 ||
+    msg.includes("api_key_invalid") ||
+    msg.includes("api key not valid") ||
+    msg.includes("api key expired")
+  ) {
+    return "Google rejected this API key or its permissions. Please check your Gemini API key in Settings.";
+  }
 
   // Handle 404 model not found errors
   if (status === 404 || msg.includes("not found") || msg.includes("models/")) {
@@ -79,7 +104,7 @@ function getFriendlyErrorMessage(status: number, raw: string): string {
   ) {
     return "The model is currently busy. Please try again in a moment.";
   }
-  if (status === 429 || msg.includes("rate") || msg.includes("quota")) {
+  if (status === 429 || /\brate\b/.test(msg) || msg.includes("quota")) {
     return "You're sending requests too quickly or have hit a quota limit. Please wait and try again.";
   }
 
@@ -97,7 +122,7 @@ function getFriendlyErrorMessage(status: number, raw: string): string {
       return "This model isn't supported. Please choose another model in Settings.";
     }
     return (
-      raw ||
+      getProviderMessage(raw) ||
       "Your request couldn't be processed. Please check your input and try again."
     );
   }
@@ -562,7 +587,11 @@ function tryParseStructuredJson(text: string): ApiResponseSuccess | null {
 function salvageSuccessResponse(text: string): ApiResponseSuccess | null {
   const stripped = stripCodeFences(text);
   const optimizedPrompt = decodeJsonStringFragment(
-    stripped.match(/"optimizedPrompt"\s*:\s*"((?:\\.|[\s\S])*?)"/)?.[1]
+    // The alternatives must not overlap, or unterminated strings backtrack
+    // exponentially. The lookahead rejects strings cut at an unescaped quote.
+    stripped.match(
+      /"optimizedPrompt"\s*:\s*"((?:\\[\s\S]|[^"\\])*)"(?=\s*(?:[,}]|$))/
+    )?.[1]
   )?.trim();
 
   if (!optimizedPrompt) return null;
@@ -672,6 +701,16 @@ function parseResponse(text: string | undefined): ApiResponseSuccess {
   const salvaged = salvageSuccessResponse(text);
   if (salvaged) return salvaged;
 
+  // A JSON fragment is not a usable prompt; the route reports it as incomplete.
+  // Leading prose and a different first key still leave a fragment, not a prompt.
+  if (
+    /^[^{]*\{\s*"(?:optimizedPrompt|explanations|suggestions)"/.test(
+      stripCodeFences(text)
+    )
+  ) {
+    return { optimizedPrompt: "", explanations: [] };
+  }
+
   return {
     optimizedPrompt: normalizeFallbackText(text),
     explanations: ["Unable to parse structured response cleanly; normalized raw output."],
@@ -690,7 +729,10 @@ export async function POST(
   NextResponse<ApiResponseSuccess | ApiResponseError | ApiResponseClarify>
 > {
   try {
-    const body: ApiRequestBody = await req.json();
+    const body: ApiRequestBody | null = await req.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      throw new ApiError("The request body must be a JSON object.", 400);
+    }
     const {
       prompt,
       model = getDefaultModelId(),
@@ -702,6 +744,30 @@ export async function POST(
       previousOptimizedPrompt,
       answers,
     } = body;
+
+    const textFields = [
+      prompt,
+      model,
+      apiKey,
+      previousPrompt,
+      refinementInstruction,
+      selectedSuggestion,
+      previousOptimizedPrompt,
+    ];
+    if (textFields.some((value) => value != null && typeof value !== "string")) {
+      throw new ApiError("Request text fields must be strings.", 400);
+    }
+    if (
+      answers != null &&
+      (!Array.isArray(answers) ||
+        answers.some(
+          (item) =>
+            typeof item?.question !== "string" ||
+            typeof item?.answer !== "string"
+        ))
+    ) {
+      throw new ApiError("'answers' must be a list of question and answer pairs.", 400);
+    }
 
     // Basic required fields
     if (!model || !apiKey) {

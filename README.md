@@ -32,7 +32,7 @@ Create a `.env.local` file with a browser-side storage secret:
 NEXT_PUBLIC_SECRET_KEY=replace-with-a-long-random-string
 ```
 
-This app encrypts the saved Gemini API key in the browser before writing it to `localStorage`. If `NEXT_PUBLIC_SECRET_KEY` is missing, API key storage is disabled.
+This app encrypts the saved Gemini API key in the browser before writing it to `localStorage`. `NEXT_PUBLIC_SECRET_KEY` is part of the public JavaScript bundle, so do not reuse a real secret here (see [Security notes](#security-notes)). If `NEXT_PUBLIC_SECRET_KEY` is missing, API key storage is disabled.
 
 ### 3. Run the development server
 
@@ -44,9 +44,10 @@ Visit [http://localhost:3000](http://localhost:3000).
 
 ## Security notes
 
-- Your Gemini API key is stored in the browser for this app only after client-side encryption.
+- Your Gemini API key is encrypted before it is written to `localStorage`, and it stays there until you clear it. This only hides the key from casual viewing: Next.js ships `NEXT_PUBLIC_SECRET_KEY` to every visitor, so anyone who can read this browser's storage, or run script on the page, can decrypt it.
+- Use a restricted Gemini API key, and clear it in Settings on shared computers.
 - The key is sent when you submit a request through the app so the server route can call Gemini on your behalf.
-- The app should not claim the key is never sent to the server; it is not persisted by design, but it does transit through the app's API route during request handling.
+- The server route does not store the key, but the key does pass through it on every request.
 - Rotate any previously saved keys if you used an older build that relied on insecure fallback decryption behavior.
 
 ## Linting

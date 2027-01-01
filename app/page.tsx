@@ -204,7 +204,14 @@ export default function Home() {
         }),
       });
 
-      const data = await res.json();
+      // Gateway errors and timeouts can return a non-JSON body
+      const data = await res.json().catch(() => {
+        // An unreadable success body is not a result, so do not treat it as one.
+        if (res.ok) {
+          throw new Error("The server returned an unreadable response.");
+        }
+        return {};
+      });
       if (!res.ok) {
         throw new Error(data?.error || "Failed to optimize prompt.");
       }
@@ -470,6 +477,7 @@ export default function Home() {
                       persistSessions(updatedSessions);
                       try {
                         localStorage.removeItem(`chat:${id}`);
+                        localStorage.removeItem(`coaching:${id}`);
                       } catch (error) {
                         console.error("Failed to remove session item", error);
                       }

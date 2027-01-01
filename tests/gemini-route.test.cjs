@@ -161,3 +161,101 @@ test("returns 502 for output truncated at the token limit", async () => {
   assert.equal(response.status, 502);
   assert.match(response.body.error, /incomplete response/i);
 });
+
+test("recovers a complete prompt from JSON with raw line breaks", async () => {
+  const response = await post(baseBody, {
+    text: '{"optimizedPrompt":"Line one\nSay \\"hi\\"","explanations":["Clearer."]}',
+    candidates: [{ finishReason: "STOP" }],
+  });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.optimizedPrompt, 'Line one\nSay "hi"');
+});
+
+test("returns 502 quickly for structured output cut off mid-prompt", async (t) => {
+  const cutOff = {
+    "after an escaped quote": '{"optimizedPrompt":"Say \\"hi\\" to the cust',
+    // Took over 30 seconds when the recovery regex backtracked.
+    "after many escapes": `{"optimizedPrompt":"${"line\\n".repeat(32)}`,
+    "at an unescaped quote": '{"optimizedPrompt":"Say "hi" to them","explanations":[]}',
+    "with explanations first":
+      '{"explanations":["Clearer."],"optimizedPrompt":"Say \\"hi\\" to the cust',
+    "with only explanations": '{"explanations":["Clearer.","Tighter.',
+    "after prose":
+      'Here is the optimized prompt:\n{"optimizedPrompt":"Say hi to the cust',
+  };
+  for (const [label, text] of Object.entries(cutOff)) {
+    await t.test(label, async () => {
+      const startedAt = Date.now();
+      const response = await post(baseBody, {
+        text,
+        candidates: [{ finishReason: "RECITATION" }],
+      });
+      assert.equal(response.status, 502);
+      assert.match(response.body.error, /incomplete response/i);
+      assert.ok(Date.now() - startedAt < 1000);
+    });
+  }
+});
+
+test("explains provider errors instead of misreading or dumping them", async (t) => {
+  const cases = [
+    ["invalid key", 400, "API key not valid. Please pass a valid API key.", /API key in Settings/],
+    ["unauthenticated", 401, "Expected OAuth 2 access token, login cookie or other valid authentication credential.", /API key in Settings/],
+    ["blocked key", 403, "Requests to this API method GenerativeService.GenerateContent are blocked.", /API key in Settings/],
+    ["other 400", 400, "User location is not supported for the API use.", /^User location is not supported for the API use\.$/],
+    ["too many tokens", 400, "The input token count exceeds the maximum number of tokens allowed.", /too long/],
+    ["quota", 429, "You exceeded your current quota.", /quota limit/],
+  ];
+  for (const [label, status, message, expected] of cases) {
+    await t.test(label, async () => {
+      // The SDK puts the provider's JSON error body in error.message.
+      providerError = Object.assign(
+        new Error(JSON.stringify({ error: { code: status, message } })),
+        { status }
+      );
+      const response = await post(baseBody, undefined);
+      assert.equal(response.status, status);
+      assert.match(response.body.error, expected);
+    });
+  }
+});
+
+test("rejects malformed request bodies with 400", async (t) => {
+  const refine = { ...baseBody, task: "refine" };
+  const cases = {
+    "null body": null,
+    "non-string model": { ...baseBody, model: 5 },
+    "non-string prompt": { ...baseBody, prompt: { text: "hi" } },
+    "answers is not a list": { ...refine, answers: "abc" },
+    "answers has a null item": { ...refine, answers: [null] },
+  };
+  for (const [label, body] of Object.entries(cases)) {
+    await t.test(label, async () => {
+      const response = await post(body, validOptimization());
+      assert.equal(response.status, 400);
+      assert.equal(providerRequest, undefined);
+    });
+  }
+
+  await t.test("invalid JSON", async () => {
+    const response = await POST({ json: async () => JSON.parse("{") });
+    assert.equal(response.status, 400);
+  });
+});
+
+test("accepts question and answer pairs, including blank answers", async () => {
+  const response = await post(
+    {
+      apiKey: "test-only-key",
+      model: "gemini-3.8-flash",
+      task: "refine",
+      previousOptimizedPrompt: "Current prompt.",
+      answers: [{ question: "Who is it for?", answer: "" }],
+    },
+    validOptimization()
+  );
+
+  assert.equal(response.status, 200);
+  assert.match(providerRequest.contents, /Q: Who is it for\?/);
+});
